@@ -1,0 +1,12 @@
+fastapi
+uvicorn
+pydantic[email]
+openai
+pandas
+openpyxl
+numpy
+python-dotenv
+sqlalchemy
+psycopg2-binary
+pgvector
+psycopg[binary]

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MoinSystems AI Chatbot</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f6f9; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+    .chat-box { width: 400px; height: 580px; background: #fff; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); display: flex; flex-direction: column; overflow: hidden; }
+    .header { background: #1e293b; color: #fff; padding: 14px 16px; font-weight: bold; }
+    .messages { flex: 1; padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .msg { max-width: 82%; padding: 10px 12px; border-radius: 10px; line-height: 1.4; font-size: 14px; }
+    .user { align-self: flex-end; background: #2563eb; color: #fff; }
+    .bot { align-self: flex-start; background: #e2e8f0; color: #0f172a; }
+    .input-row { display: flex; border-top: 1px solid #cbd5e1; padding: 10px; gap: 8px; }
+    input, button { font-size: 14px; }
+    .input-row input { flex: 1; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; }
+    .input-row button { background: #2563eb; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; }
+    .lead-form { display: none; background: #f8fafc; border-top: 1px solid #cbd5e1; padding: 10px 12px; flex-direction: column; gap: 6px; }
+    .lead-form input { padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 5px; }
+    .lead-form button { background: #16a34a; color: #fff; border: none; padding: 8px; border-radius: 5px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="chat-box">
+    <div class="header">MoinSystems AI Assistant</div>
+    <div class="messages" id="messages">
+      <div class="msg bot">Hi! Ask me anything about MoinSystems AI's services or solutions.</div>
+    </div>
+    <form class="lead-form" id="leadForm">
+      <small><strong>Share your details so our team can follow up:</strong></small>
+      <input type="text" id="fullName" placeholder="Full Name" required />
+      <input type="email" id="email" placeholder="Email Address" required />
+      <input type="text" id="phone" placeholder="Contact Number" required />
+      <input type="text" id="summary" placeholder="Project Summary (optional)" />
+      <button type="submit">Send Details</button>
+    </form>
+    <div class="input-row">
+      <input type="text" id="userInput" placeholder="Type your message..." />
+      <button id="sendBtn">Send</button>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = "http://127.0.0.1:8000/api/v1";
+    let sessionId = null;
+
+    const messagesDiv = document.getElementById("messages");
+    const userInput = document.getElementById("userInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const leadForm = document.getElementById("leadForm");
+
+    function addMsg(text, role) {
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      div.textContent = text;
+      messagesDiv.appendChild(div);
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    async function sendMessage() {
+      const text = userInput.value.trim();
+      if (!text) return;
+      addMsg(text, "user");
+      userInput.value = "";
+
+      try {
+        const res = await fetch(`${API_BASE}/chat/messages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ session_id: sessionId, message: text }),
+        });
+        const data = await res.json();
+        sessionId = data.session_id;
+        addMsg(data.answer, "bot");
+        if (data.lead_capture_required) {
+          leadForm.style.display = "flex";
+        }
+      } catch (err) {
+        addMsg("Could not reach the chatbot server.", "bot");
+      }
+    }
+
+    sendBtn.addEventListener("click", sendMessage);
+    userInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") sendMessage();
+    });
+
+    leadForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const res = await fetch(`${API_BASE}/lead-capture`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            session_id: sessionId || "web-session",
+            full_name: document.getElementById("fullName").value,
+            email: document.getElementById("email").value,
+            contact_number: document.getElementById("phone").value,
+            project_summary: document.getElementById("summary").value,
+          }),
+        });
+        const data = await res.json();
+        addMsg(data.message || "Error submitting details.", "bot");
+        if (data.success) leadForm.style.display = "none";
+      } catch (err) {
+        addMsg("Error sending your details. Please try again.", "bot");
+      }
+    });
+  </script>
+</body>
+</html>
